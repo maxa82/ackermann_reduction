@@ -1,0 +1,2 @@
+# Kongruentnost se prenosi kroz ugnježdene funkcije.
+a = b & h(g(a), c) != h(g(b), c)

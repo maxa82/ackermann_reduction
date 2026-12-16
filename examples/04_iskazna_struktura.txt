@@ -1,0 +1,2 @@
+# Arbitraran iskazni oblik, uključujući implikaciju i ekvivalenciju.
+((a = b) -> (f(a) = f(b))) <-> true

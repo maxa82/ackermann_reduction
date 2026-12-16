@@ -1,0 +1,2 @@
+# Jednaki argumenti moraju dati jednake rezultate iste funkcije.
+a = b & f(a) != f(b)

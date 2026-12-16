@@ -1,0 +1,32 @@
+[
+  {
+    "file": "01_nezadovoljiva.txt",
+    "expected": "UNSAT",
+    "observed": "UNSAT"
+  },
+  {
+    "file": "02_zadovoljiva.txt",
+    "expected": "SAT",
+    "observed": "SAT"
+  },
+  {
+    "file": "03_ugnjezdene_funkcije.txt",
+    "expected": "UNSAT",
+    "observed": "UNSAT"
+  },
+  {
+    "file": "04_iskazna_struktura.txt",
+    "expected": "SAT",
+    "observed": "SAT"
+  },
+  {
+    "file": "05_tranzitivnost.txt",
+    "expected": "UNSAT",
+    "observed": "UNSAT"
+  },
+  {
+    "file": "06_ciklus.txt",
+    "expected": "SAT",
+    "observed": "SAT"
+  }
+]

@@ -1,0 +1,1 @@
+"""Prikaz i izvoz rezultata."""

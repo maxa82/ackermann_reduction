@@ -1,0 +1,2 @@
+# Funkcija ne mora biti injektivna.
+a != b & f(a) = f(b)
