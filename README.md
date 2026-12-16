@@ -20,17 +20,11 @@ python ackermann_sat.py "a=b & f(a)!=f(b)" --show-steps --cnf-only
 | Korak | Otvori | Šta pratiš |
 | --- | --- | --- |
 | 1. Sintaksa | [termi.py](akerman/jezik/termi.py), [formule.py](akerman/jezik/formule.py) | Šta u stablu predstavljaju `Term`, `Equal`, `Binary` i ostali čvorovi. |
-
 | 2. Parsiranje | [lekser.py](akerman/jezik/lekser.py) → [parser.py](akerman/jezik/parser.py) | Tekst prelazi u tokene, a tokeni u `Formula`. Metode za prioritete veznika i parsiranje terma. |
-
 | 3. Akerman | [podtermi.py](akerman/redukcija/podtermi.py) → [akerman.py](akerman/redukcija/akerman.py) i [konzistentnost.py](akerman/redukcija/konzistentnost.py) | Za `f(a)` i `f(b)` nastaju sveže konstante i implikacija koja povezuje njihove vrednosti. [obilazak.py](akerman/jezik/obilazak.py) sadrži poznatu funkciju `transform_atoms`. |
-
 | 4. Jednakosti i KNF | [kodiranje.py](akerman/iskazna/kodiranje.py), zatim [knf.py](akerman/iskazna/knf.py), [cajtin.py](akerman/iskazna/cajtin.py) i [tranzitivnost.py](akerman/iskazna/tranzitivnost.py) | U `encode_to_cnf` vidi se gde nastaju iskazna slova, gde se kodira koren i gde se u istu KNF dodaju druge dve grupe klauza. |
-
 | 5. MiniSat | [pysat_backend.py](akerman/resavaci/pysat_backend.py) i [rezultat.py](akerman/resavaci/rezultat.py) | Kako se `cnf.clauses` predaju rešavaču i kako izgleda vraćeni `SolverResult`. |
-
 | 6. Model | [rekonstrukcija.py](akerman/model/rekonstrukcija.py), [klase.py](akerman/model/klase.py), [interpretacija.py](akerman/model/interpretacija.py) | SAT dodela → klase → domen i funkcijske tabele → provera originalne formule. |
-
 | 7. Komandna linija i ispis | [cli.py](akerman/cli.py), [koraci.py](akerman/izlaz/koraci.py), [model.py](akerman/izlaz/model.py), [izvoz.py](akerman/izlaz/izvoz.py) | Učitavanje argumenata, `--show-steps`, `--model`, DIMACS i JSON. |
 
 **Za drugi prolaz.** [tok.py](akerman/tok.py) povezuje dve matematičke redukcije u `reduce_formula`. [literali.py](akerman/iskazna/literali.py) sadrži negaciju i zapis literala; [formatiranje.py](akerman/jezik/formatiranje.py) i [greske.py](akerman/jezik/greske.py) ispis formule i sintaksne greške. Za zaseban MiniSat otvori [spoljni_minisat.py](akerman/resavaci/spoljni_minisat.py) i [minisat_izlaz.py](akerman/resavaci/minisat_izlaz.py).
