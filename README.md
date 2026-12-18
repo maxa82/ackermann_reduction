@@ -1,90 +1,109 @@
-# Akermanova redukcija na SAT — modularna verzija
+# Akermanova redukcija baznih jednakosnih formula na SAT
 
-**Prvo otvori [prati_primer.py](prati_primer.py).** U njemu je jedan zadovoljiv primer i pet poziva redom: parsiraj, ukloni funkcije, napravi KNF, pokreni SAT rešavač, rekonstruiši model. Za svaki poziv možeš da otvoriš definiciju i posle se vratiš na sledeću liniju primera.
+Program ispituje zadovoljivost baznih jednakosnih formula sa neinterpretiranim funkcijskim
+simbolima (teorija EUF) tako što ih Akermanovom redukcijom i iskaznim kodiranjem svodi na SAT,
+poziva rešavač MiniSat i iz zadovoljavajuće valuacije rekonstruiše model polazne formule.
+Teorijska osnova, dokaz očuvanja zadovoljivosti i merenja nalaze se u priloženom radu
+[`ar_seminarski.pdf`](ar_seminarski.pdf).
 
-Posle raspakivanja, otvori terminal u direktorijumu u kojem vidiš `ackermann_sat.py` i pokreni primer:
+Ulazna formula je proizvoljna iskazna kombinacija jednakosti između baznih termova, bez
+promenljivih, kvantifikatora i dodatnih predikatskih simbola. Postupak se odvija u dva
+matematička koraka: eliminacija funkcijskih primena uz uslove kongruentnosti, a zatim kodiranje
+preostalih jednakosti iskaznim slovima uz uslove tranzitivnosti i Cajtinovu transformaciju.
 
-```sh
-python -m pip install -r requirements.txt
-python prati_primer.py
-```
+## Zahtevi
 
-Za praćenje same redukcije dovoljan je Python 3.10 ili noviji:
+- Python 3.10 ili noviji.
+- `python-sat` (uvozi se kao `pysat`) za podrazumevani rešavač `Minisat22`. Verzija je zakačena
+  u [`requirements.txt`](requirements.txt).
+- Opciono `z3-solver`, isključivo za jedan kontrolni test; naveden je u
+  [`requirements-dev.txt`](requirements-dev.txt).
+- Opciono zaseban izvršni fajl `minisat`, ako se koristi `--backend minisat`.
 
-```sh
-python ackermann_sat.py "a=b & f(a)!=f(b)" --show-steps --cnf-only
-```
-
-## Kojim redom čitati kod
-
-| Korak | Otvori | Šta pratiš |
-| --- | --- | --- |
-| 1. Sintaksa | [termi.py](akerman/jezik/termi.py), [formule.py](akerman/jezik/formule.py) | Šta u stablu predstavljaju `Term`, `Equal`, `Binary` i ostali čvorovi. |
-| 2. Parsiranje | [lekser.py](akerman/jezik/lekser.py) → [parser.py](akerman/jezik/parser.py) | Tekst prelazi u tokene, a tokeni u `Formula`. Metode za prioritete veznika i parsiranje terma. |
-| 3. Akerman | [podtermi.py](akerman/redukcija/podtermi.py) → [akerman.py](akerman/redukcija/akerman.py) i [konzistentnost.py](akerman/redukcija/konzistentnost.py) | Za `f(a)` i `f(b)` nastaju sveže konstante i implikacija koja povezuje njihove vrednosti. [obilazak.py](akerman/jezik/obilazak.py) sadrži poznatu funkciju `transform_atoms`. |
-| 4. Jednakosti i KNF | [kodiranje.py](akerman/iskazna/kodiranje.py), zatim [knf.py](akerman/iskazna/knf.py), [cajtin.py](akerman/iskazna/cajtin.py) i [tranzitivnost.py](akerman/iskazna/tranzitivnost.py) | U `encode_to_cnf` vidi se gde nastaju iskazna slova, gde se kodira koren i gde se u istu KNF dodaju druge dve grupe klauza. |
-| 5. MiniSat | [pysat_backend.py](akerman/resavaci/pysat_backend.py) i [rezultat.py](akerman/resavaci/rezultat.py) | Kako se `cnf.clauses` predaju rešavaču i kako izgleda vraćeni `SolverResult`. |
-| 6. Model | [rekonstrukcija.py](akerman/model/rekonstrukcija.py), [klase.py](akerman/model/klase.py), [interpretacija.py](akerman/model/interpretacija.py) | SAT dodela → klase → domen i funkcijske tabele → provera originalne formule. |
-| 7. Komandna linija i ispis | [cli.py](akerman/cli.py), [koraci.py](akerman/izlaz/koraci.py), [model.py](akerman/izlaz/model.py), [izvoz.py](akerman/izlaz/izvoz.py) | Učitavanje argumenata, `--show-steps`, `--model`, DIMACS i JSON. |
-
-**Za drugi prolaz.** [tok.py](akerman/tok.py) povezuje dve matematičke redukcije u `reduce_formula`. [literali.py](akerman/iskazna/literali.py) sadrži negaciju i zapis literala; [formatiranje.py](akerman/jezik/formatiranje.py) i [greske.py](akerman/jezik/greske.py) ispis formule i sintaksne greške. Za zaseban MiniSat otvori [spoljni_minisat.py](akerman/resavaci/spoljni_minisat.py) i [minisat_izlaz.py](akerman/resavaci/minisat_izlaz.py).
-
-[ackermann_sat.py](ackermann_sat.py) je i dalje ulazna skripta. [api.py](akerman/api.py) okuplja postojeća javna imena, pa prethodni primeri i testovi i dalje mogu da koriste `from ackermann_sat import parse_formula, reduce_formula`. Module u paketu `akerman/` uvoziš iz drugih modula; ceo program pokrećeš iz korena projekta.
+Za samo generisanje KNF (`--cnf-only`) nije potreban nijedan rešavač.
 
 ## Instalacija
 
-Potreban je Python 3.10 ili noviji. Iz raspakovanog direktorijuma projekta pokreni:
+Iz korenog direktorijuma projekta, u kojem se nalazi `ackermann_sat.py`:
 
 ```sh
+python -m venv .venv
+source .venv/bin/activate      # Windows: .venv\Scripts\activate
 python -m pip install -r requirements.txt
 ```
 
-Na sistemima gde se Python 3 pokreće komandom `python3`, zameni `python` sa `python3` u svim komandama. Preporučena je instalacija u zasebnom virtuelnom okruženju. Paket se instalira pod imenom `python-sat`, a uvozi kao `pysat`.
+Na sistemima na kojima se Python 3 pokreće komandom `python3`, u svim komandama koje slede
+`python` treba zameniti sa `python3`.
 
-Podrazumevani režim koristi MiniSat 2.2 kroz PySAT (`Minisat22`); zaseban izvršni fajl `minisat` nije potreban. Verzije zavisnosti iste su kao u prvobitnom projektu.
+## Pokretanje
 
-## Brzo pokretanje
+Nezadovoljiva formula:
 
 ```sh
 python ackermann_sat.py "a = b & f(a) != f(b)"
 ```
 
-Očekivan rezultat: `REZULTAT: UNSAT`.
+Očekivan ispis se završava redom `REZULTAT: UNSAT`.
+
+Zadovoljiva formula, uz prikaz rekonstruisanog modela:
 
 ```sh
 python ackermann_sat.py "a != b & f(a) = f(b)" --model
 ```
 
-Očekivan rezultat: `REZULTAT: SAT`, uz prikaz domena i interpretacija konstanti i funkcije. Konkretni brojevi elemenata modela mogu se razlikovati; važna su svojstva jednakosti i vrednost polazne formule.
+Ispis sadrži `REZULTAT: SAT`, domen, interpretacije konstanti i tabelu funkcije `f`. Konkretni
+brojevi elemenata domena zavise od valuacije koju vrati rešavač; invarijantna su svojstva
+jednakosti i tačnost polazne formule u dobijenom modelu.
 
-Ulaz iz UTF-8 fajla:
-
-```sh
-python ackermann_sat.py --file examples/03_ugnjezdene_funkcije.txt
-```
-
-Svi koraci redukcije i izvoz rezultata:
+Ulaz iz UTF-8 datoteke i izvoz svih međukoraka:
 
 ```sh
-python ackermann_sat.py --file examples/02_zadovoljiva.txt --show-steps --model --dimacs formula.cnf --json rezultat.json
+python ackermann_sat.py --file examples/02_zadovoljiva.txt \
+    --show-steps --model --dimacs formula.cnf --json rezultat.json
 ```
 
-Opcija `--show-steps` prikazuje oznake podterama, `PHI_FLAT`, uslove `C`, njihovo iskazno kodiranje, sve klauze tranzitivnosti, Cajtinova pomoćna slova i konačnu KNF. Psi je konjunkcija prikazanih `ENC(PHI_FLAT)`, `ENC(C)` i `TR`.
-
-Samo generisanje KNF, bez instaliranog rešavača:
+Vođeni primer sa pet uzastopnih poziva (parsiranje, redukcija, KNF, rešavanje, model) nalazi se
+u skripti [`prati_primer.py`](prati_primer.py):
 
 ```sh
-python ackermann_sat.py "a=b -> f(a)=f(b)" --cnf-only --dimacs formula.cnf
+python prati_primer.py
 ```
 
-## Podržani jezik
+## Opcije komandne linije
 
-Formule su proizvoljne iskazne kombinacije jednakosti između baznih terama. Nema promenljivih, kvantifikatora, dodatnih predikata ni aritmetičkih operacija. Imena poput `x` i `y` u ovom jeziku označavaju konstante. Različita imena ne moraju označavati različite elemente domena. Čak su i `0` i `1`, ako ih koristiš, neinterpretirane konstante: formula `0=1` je zadovoljiva.
+Tačno jedan ulaz mora biti zadat: formula kao pozicioni argument ili `--file`.
+
+| Opcija | Značenje |
+| --- | --- |
+| `formula` | Formula navedena između navodnika. |
+| `-f`, `--file PUTANJA` | UTF-8 datoteka sa formulom; `-` označava standardni ulaz. |
+| `--backend {pysat,minisat}` | Rešavač: PySAT `Minisat22` (podrazumevano) ili zaseban izvršni fajl. |
+| `--minisat PUTANJA` | Putanja do izvršnog fajla MiniSat, uz `--backend minisat`. |
+| `--dimacs PUTANJA` | Zapis generisane KNF u formatu DIMACS. |
+| `--json PUTANJA` | Zapis koraka, KNF, statistike i rezultata u formatu JSON. |
+| `--show-steps` | Prikaz svih međukoraka redukcije i konačne KNF. |
+| `--model` | Prikaz rekonstruisanog modela za odgovor SAT. |
+| `--cnf-only` | Samo generisanje KNF, bez poziva rešavača. |
+
+Izlazni kodovi: `0` za uspešno donetu odluku SAT ili UNSAT i za `--cnf-only`, `2` za grešku
+(sintaksna greška, greška rešavača, ulazno-izlazna greška, prekoračenje dubine rekurzije),
+`3` za ishod UNKNOWN i `130` za korisnički prekid. Sam ishod SAT ili UNSAT čita se iz reda
+`REZULTAT` ili iz polja `result.status` u JSON izveštaju.
+
+Opcija `--show-steps` prikazuje oznake podtermova, formulu `PHI_FLAT`, uslove `C`, njihovo
+iskazno kodiranje, sve klauze tranzitivnosti, Cajtinova pomoćna slova i konačnu KNF. Formula
+`PSI` iz rada je konjunkcija prikazanih `ENC(PHI_FLAT)`, `ENC(C)` i `TR`.
+
+## Ulazni jezik
+
+Imena poput `x` i `y` u ovom jeziku označavaju konstante, a ne promenljive. Različita imena ne
+moraju označavati različite elemente domena; i `0` i `1` su neinterpretirane konstante, pa je
+formula `0=1` zadovoljiva.
 
 | Značenje | Osnovni zapis | Dodatni zapisi |
 | --- | --- | --- |
 | Jednakost | `a = b` | `a == b` |
-| Nejednakost | `a != b` | `a ≠ b` |
+| Različitost | `a != b` | `a ≠ b` |
 | Negacija | `!F` | `~F`, `¬F`, `not F` |
 | Konjunkcija | `F & G` | `F && G`, `F ∧ G`, `F and G` |
 | Disjunkcija | `F \| G` | `F \|\| G`, `F ∨ G`, `F or G` |
@@ -92,46 +111,104 @@ Formule su proizvoljne iskazne kombinacije jednakosti između baznih terama. Nem
 | Ekvivalencija | `F <-> G` | `F <=> G`, `F ↔ G` |
 | Logičke konstante | `true`, `false` | `⊤`, `⊥` |
 
-Prioritet, od najjačeg ka najslabijem: negacija, konjunkcija, disjunkcija, implikacija, ekvivalencija. Jednakost i nejednakost obrazuju atome. Implikacija je desno asocijativna: `A -> B -> C` znači `A -> (B -> C)`. Ostali binarni veznici parsiraju se sleva nadesno. Radi čitljivosti zagrađuj složene formule.
+Prioritet veznika, od najvišeg ka najnižem: negacija, konjunkcija, disjunkcija, implikacija,
+ekvivalencija. Jednakost i različitost obrazuju atome. Implikacija je desno asocijativna, pa
+`A -> B -> C` znači `A -> (B -> C)`; ostali binarni veznici grupišu se sleva nadesno. Zagrade
+menjaju grupisanje.
 
-Termi imaju oblik `a`, `f(a)`, `h(f(a), b)` i slično. Identifikatori mogu sadržati slova, cifre i donju crtu, ali ne mogu početi cifrom, osim kada je ceo identifikator niz cifara. Rezervisane reči `and`, `or`, `not`, `true` i `false` ne koriste se kao nazivi simbola; za njih nije važna razlika između malih i velikih slova. Ostali nazivi razlikuju mala i velika slova. Svaki simbol ima jednu arnost u celoj ulaznoj formuli. Zapis `c()` tretira se kao konstanta `c`.
+Termovi imaju oblik `a`, `f(a)`, `h(f(a), b)`. Identifikatori sadrže slova, cifre i donju crtu i
+ne počinju cifrom, osim kada je ceo identifikator niz cifara. Rezervisane reči `and`, `or`,
+`not`, `true` i `false` nisu nazivi simbola i kod njih se ne razlikuju mala i velika slova; kod
+ostalih naziva razlika se poštuje. Svaki simbol ima jednu arnost u celoj formuli, pa ulaz
+`f(a)=f(a,b)` daje sintaksnu grešku. Zapis `c()` tretira se kao konstanta `c`.
 
-Zagrade grupišu formule; argumenti funkcija navode se u zagradama uz ime funkcije. Samostalno grupisanje terama, kao `(a)=b`, nije deo ove jednostavne ulazne sintakse; koristi `a=b` ili `(a=b)`. Jednakosti se ne ulančavaju: umesto `a=b=c`, napiši `a=b & b=c`.
+Zagrade grupišu formule, a argumenti funkcija navode se uz ime funkcije. Samostalno grupisanje
+termova, kao `(a)=b`, nije deo ove sintakse. Jednakosti se ne ulančavaju: umesto `a=b=c` piše se
+`a=b & b=c`. Znak `#` započinje komentar do kraja reda, prelomi redova ponašaju se kao razmaci, a
+ceo ulaz predstavlja jednu formulu.
 
-Znak `#` započinje komentar do kraja reda. Prelomi redova ponašaju se kao razmaci; više redova nije automatski konjunkcija. Ceo ulaz predstavlja jednu formulu.
+U komandnoj liniji formulu treba navesti između navodnika, jer su `&`, `|`, `<` i `>` specijalni
+znaci komandne ljuske. Za Unicode zapise i duže formule jednostavnija je UTF-8 datoteka.
 
-U komandnoj liniji celu formulu stavi između navodnika, jer su `&`, `|`, `<` i `>` specijalni znaci komandne ljuske. Za Unicode i duže formule najjednostavniji je UTF-8 fajl.
+## Struktura projekta
 
-## Kako je izvedena redukcija
+| Korak | Moduli | Sadržaj |
+| --- | --- | --- |
+| 1. Sintaksa | [`termi.py`](akerman/jezik/termi.py), [`formule.py`](akerman/jezik/formule.py) | Čvorovi sintaksnog stabla: `Term`, `Equal`, `Negation`, `Binary`, `Truth`, `Variable`. |
+| 2. Parsiranje | [`lekser.py`](akerman/jezik/lekser.py), [`parser.py`](akerman/jezik/parser.py), [`greske.py`](akerman/jezik/greske.py) | Tekst u tokene, tokeni u formulu, prijava sintaksnih grešaka sa položajem. |
+| 3. Akermanova redukcija | [`podtermi.py`](akerman/redukcija/podtermi.py), [`akerman.py`](akerman/redukcija/akerman.py), [`konzistentnost.py`](akerman/redukcija/konzistentnost.py) | Prikupljanje podtermova, sveže oznake, spljoštena formula i uslovi kongruentnosti. |
+| 4. Iskazno kodiranje | [`kodiranje.py`](akerman/iskazna/kodiranje.py), [`knf.py`](akerman/iskazna/knf.py), [`cajtin.py`](akerman/iskazna/cajtin.py), [`tranzitivnost.py`](akerman/iskazna/tranzitivnost.py) | Slova za jednakosti, Cajtinova transformacija i tri grupe klauza u istoj KNF. |
+| 5. Rešavanje | [`pysat_backend.py`](akerman/resavaci/pysat_backend.py), [`spoljni_minisat.py`](akerman/resavaci/spoljni_minisat.py), [`rezultat.py`](akerman/resavaci/rezultat.py) | Poziv rešavača i jedinstven oblik odgovora `SolverResult`. |
+| 6. Model | [`rekonstrukcija.py`](akerman/model/rekonstrukcija.py), [`klase.py`](akerman/model/klase.py), [`interpretacija.py`](akerman/model/interpretacija.py) | Valuacija u klase, klase u domen i funkcijske tabele, provera polazne formule. |
+| 7. Interfejs i ispis | [`cli.py`](akerman/cli.py), [`koraci.py`](akerman/izlaz/koraci.py), [`model.py`](akerman/izlaz/model.py), [`izvoz.py`](akerman/izlaz/izvoz.py) | Argumenti komandne linije, prikaz koraka i modela, DIMACS i JSON. |
 
-1. `collect_terms` prikuplja sve različite podterme, uključujući unutrašnje argumente.
-2. `ackermann_reduce` zadržava originalne konstante i uvodi sveže konstante `__ack0`, `__ack1` itd. za složene termove. Izbegava se sudar sa svim originalnim imenima. Isti sintaksički podterm svuda dobija istu oznaku.
-3. Za svaki par primena istog funkcijskog simbola dodaje se uslov jednakih rezultata pod pretpostavkom jednakih odgovarajućih argumenata. Sve argumente višearne funkcije treba porediti redom.
-4. `encode_to_cnf` uvodi po jedno iskazno slovo za svaki neuređeni par različitih oznaka. Jednakost oznake sa samom sobom zamenjuje se sa `true`; simetričnost je ugrađena korišćenjem neuređenih parova.
+Modul [`tok.py`](akerman/tok.py) povezuje dve matematičke redukcije u funkciju `reduce_formula`.
+Modul [`api.py`](akerman/api.py) okuplja javna imena, pa uvoz oblika
+`from ackermann_sat import parse_formula, reduce_formula` ostaje podržan. Ulazna skripta je
+[`ackermann_sat.py`](ackermann_sat.py); moduli paketa `akerman/` uvoze se iz drugih modula, a ceo
+program pokreće se iz korena projekta.
+
+## Postupak
+
+1. `collect_terms` prikuplja sve različite podtermove, uključujući unutrašnje argumente, od
+   unutrašnjih ka spoljašnjim.
+2. `ackermann_reduce` zadržava originalne konstante, a složenim termovima dodeljuje sveže
+   konstante `__ack0`, `__ack1` i tako dalje, birane tako da se ne sudaraju sa postojećim
+   imenima. Isti sintaksički podterm svuda dobija istu oznaku.
+3. Za svaki par primena istog funkcijskog simbola dodaje se uslov kongruentnosti: jednakost
+   odgovarajućih argumenata povlači jednakost rezultata. Kod višearnih simbola porede se svi
+   argumenti redom.
+4. `encode_to_cnf` uvodi po jedno iskazno slovo za svaki neuređeni par različitih oznaka.
+   Jednakost oznake sa samom sobom zamenjuje se logičkom konstantom `true`, a simetričnost je
+   ugrađena upotrebom neuređenih parova.
 5. Za svaku neuređenu trojku `i < j < k` generišu se sva tri uslova tranzitivnosti:
 
-```text
-(!e_ij | !e_jk | e_ik)
-(!e_ij | !e_ik | e_jk)
-(!e_ik | !e_jk | e_ij)
-```
+   ```text
+   (!e_ij | !e_jk | e_ik)
+   (!e_ij | !e_ik | e_jk)
+   (!e_ik | !e_jk | e_ij)
+   ```
 
-To je ekvivalent pune konjunkcije uslova tranzitivnosti za sve uređene trojke nakon uklanjanja tautologija i ponavljanja. Jedan uslov po neuređenoj trojci ne bi bio dovoljan.
+   To je ekvivalent pune konjunkcije uslova za sve uređene trojke, nakon uklanjanja tautologija i
+   ponavljanja. Jedan uslov po neuređenoj trojci ne bi bio dovoljan.
+6. Klasa `Tseitin` prevodi iskaznu strukturu `ENC(PHI_FLAT)` u klauze: za svaki binarni veznik
+   uvodi se pomoćno slovo i klauze koje izražavaju njegovu ekvivalenciju sa potformulom, dok se
+   negacija predstavlja promenom znaka literala. Jediničnom klauzom zahteva se tačnost korena.
+7. Uslovi kongruentnosti i tranzitivnosti već imaju klauzalni oblik, pa se dodaju neposredno,
+   bez pomoćnih slova. Dobijena KNF je ekvizadovoljiva sa formulom `PSI` iz rada.
 
-6. Klasa `Tseitin` prevodi iskaznu strukturu `ENC(PHI_FLAT)` u KNF. Za svaki binarni veznik uvodi se pomoćno slovo i klauze koje izražavaju ekvivalenciju tog slova sa odgovarajućom potformulom. Negacija se predstavlja promenom znaka literala. Jediničnom klauzom zahteva se tačnost korena.
-7. Funkcijska konzistentnost i tranzitivnost već imaju klauzalni oblik, pa se dodaju direktno. Time se izbegavaju nepotrebna pomoćna slova za te konjunkte. Dobijena KNF je ekvizadovoljiva sa formulom Psi iz teorijskog opisa.
-
-Simboli `p1`, `p2` itd. u prikazu predstavljaju iskazna slova; brojevi u DIMACS fajlu predstavljaju njihove identifikatore. Na primer, `-1 2 0` predstavlja klauzu `!p1 | p2`. Prazna konjunkcija predstavlja `true`, a prazna klauza `false`; oba slučaja su obrađena.
+Slova `p1`, `p2` i dalje u prikazu označavaju iskazna slova, a brojevi u datoteci DIMACS njihove
+identifikatore; red `-1 2 0` predstavlja klauzu `!p1 | p2`. Prazna konjunkcija predstavlja `true`,
+a prazna klauza `false`, i oba slučaja su obrađena.
 
 ## Rekonstrukcija modela
 
-Za odgovor SAT program uvek proverava vraćenu valuaciju na generisanoj KNF. Zatim pravi klase ekvivalencije oznaka i proverava da i tačne i netačne vrednosti slova za jednakosti odgovaraju tim klasama.
+Za odgovor SAT program najpre proverava da vraćena valuacija zadovoljava svaku klauzu generisane
+KNF. Zatim se oznake spajaju u klase ekvivalencije i proverava se da i tačne i netačne vrednosti
+slova za jednakosti odgovaraju dobijenim klasama.
 
-Za domen originalnog modela uzima se skup klasa. Originalna konstanta tumači se klasom svoje oznake. Funkcijski pozivi iz ulaza određuju tabelu vrednosti funkcije na odgovarajućim klasama argumenata. Proverava se da dva propisa za iste argumente daju isti rezultat. Na svim ostalim argumentima funkcija dobija podrazumevanu vrednost `0`, koja je element domena, pa je funkcija totalna.
+Domen modela čini skup klasa. Originalna konstanta tumači se klasom svoje oznake, a svaka
+funkcijska primena iz ulaza određuje jedan red tabele vrednosti funkcije nad klasama argumenata;
+pritom se proverava da dva propisa za iste argumente daju isti rezultat. Na svim ostalim torkama
+funkcija uzima podrazumevanu vrednost, element domena sa rednim brojem `0`, pa je totalna. Na
+kraju se polazni termovi rekurzivno izračunavaju u tom modelu i proverava se da je cela polazna
+formula tačna. Provera se sprovodi za svaki odgovor SAT; opcija `--model` samo uključuje ispis.
+Za formulu `true`, koja nema termova, koristi se jednočlan domen.
 
-Na kraju se originalni termi rekurzivno izračunavaju pomoću rekonstruisanih funkcija i proverava se da je cela originalna formula tačna. Opcija `--model` samo uključuje ispis modela; provera se sprovodi za svaki SAT odgovor. Za formulu `true` bez terama koristi se jednočlan domen.
+## Izlazni formati
 
-## Zaseban MiniSat izvršni fajl
+Datoteka DIMACS počinje komentarima sa značenjem svakog slova, zatim sledi red `p cnf n m` sa
+brojem promenljivih i klauza, pa po jedna klauza u redu, završena nulom.
+
+JSON izveštaj sadrži polaznu formulu, pridruživanje podtermova oznakama, spljoštenu formulu,
+uslove kongruentnosti i njihovo iskazno kodiranje, tabelu iskaznih slova, konačne klauze,
+statistiku i, posle rešavanja, status i model. Polje `psi` predstavlja celu iskaznu formulu kao
+konjunkciju svih formula iz polja `conjuncts` i svih klauza iz polja `transitivity_clauses`, pri
+čemu svaka lista celih brojeva predstavlja jednu disjunkciju literala. Prazna lista znači da
+dodatnih uslova nema. Ključevi koji odgovaraju identifikatorima iskaznih slova zapisani su kao
+niske, u skladu sa formatom JSON.
+
+## Zaseban MiniSat
 
 Ako je MiniSat instaliran nezavisno i dostupan kao izvršni fajl:
 
@@ -139,61 +216,90 @@ Ako je MiniSat instaliran nezavisno i dostupan kao izvršni fajl:
 python ackermann_sat.py "a=b & f(a)!=f(b)" --backend minisat
 ```
 
-Možeš navesti i punu putanju:
+Puna putanja navodi se opcijom `--minisat`:
 
 ```sh
-python ackermann_sat.py --file examples/02_zadovoljiva.txt --backend minisat --minisat /putanja/do/minisat --model
+python ackermann_sat.py --file examples/02_zadovoljiva.txt \
+    --backend minisat --minisat /putanja/do/minisat --model
 ```
 
-Program pravi privremeni DIMACS fajl, pokreće `minisat input.cnf result.txt` i čita rezultat. Standardni MiniSat kodovi 10 i 20 označavaju SAT i UNSAT i ne tretiraju se kao greške. `INDET`/`UNKNOWN` je zaseban ishod; prekid, neispravan izlaz ili neuspešno pokretanje ne proglašavaju se za UNSAT.
-
-Za nezavisno ručno pokretanje nad izvezenom instancom:
+Program pravi privremenu datoteku DIMACS, pokreće `minisat ulaz.cnf rezultat.txt` i čita ishod.
+Standardni izlazni kodovi 10 i 20 označavaju SAT i UNSAT i ne tretiraju se kao greška. Ishod
+`INDET` prevodi se u UNKNOWN; prekid, neispravan izlaz i neuspešno pokretanje ne proglašavaju se
+za UNSAT. Nezavisno pokretanje nad izvezenom instancom:
 
 ```sh
 minisat formula.cnf odgovor.txt
 ```
 
-## JSON izvoz
-
-JSON sadrži originalnu formulu, mapiranje podterama na oznake, spljoštenu formulu, uslove konzistentnosti, njihovo iskazno kodiranje, tabelu iskaznih slova, konačne klauze, statistiku i, posle rešavanja, status i model.
-
-Polje `psi` predstavlja celu iskaznu formulu kao konjunkciju svih formula u `conjuncts` i svih klauza u `transitivity_clauses`. Svaka lista celih brojeva u tom drugom polju predstavlja jednu disjunkciju literala. Prazna lista konjunkata/klauza znači da nema dodatnih uslova. JSON ključevi identifikatora iskaznih slova su stringovi zbog JSON formata.
-
-## Testovi
-
-Osnovni testovi koriste samo izvršnu zavisnost PySAT i standardni `unittest`:
+## Testiranje
 
 ```sh
 python -m unittest -v
 ```
 
-Obuhvaćeni su parser, arnosti, prioritet veznika, sveže oznake, sve tri tranzitivne klauze, tablice istinitosti svih Cajtinovih kodiranja, logičke konstante, poznate zadovoljive i nezadovoljive formule, ciklusi, rekonstrukcija modela, DIMACS, JSON i komandna linija.
+Testovi u [`test_ackermann_sat.py`](test_ackermann_sat.py) obuhvataju parser (prioritet i
+asocijativnost veznika, identifikatore, komentare, Unicode, doslednost arnosti i neispravne
+ulaze), iskazno kodiranje (sveže oznake za ponovljene podtermove, broj i sva tri smera klauza
+tranzitivnosti, tablice istinitosti Cajtinovih kodiranja, logičke konstante, tautološke i prazne
+klauze, povratni prolaz kroz DIMACS), rešavanje i rekonstrukciju modela, protokol spoljašnjeg
+rešavača i komandnu liniju sa izvozima.
 
-Testovi uključuju 250 deterministički generisanih formula koje se porede sa nezavisnom iscrpnom pretragom particija podterama. Ta pretraga ne koristi SAT niti Akermanovu redukciju.
+Ispravnost odluke proverava se na tri načina:
 
-Za dodatnih 500 deterministički generisanih formula, uključujući ugnježdene i binarne funkcije, instaliraj opcioni kontrolni rešavač:
+- **Poznati ishodi.** Za 22 formule sa unapred poznatim ishodom, među kojima su i svih šest
+  primera iz direktorijuma [`examples`](examples), upoređuje se odgovor postupka sa očekivanim, a
+  za svaki odgovor SAT proverava se da rekonstruisani model zadovoljava polaznu formulu.
+- **Iscrpna pretraga particija.** Za 250 deterministički generisanih formula očekivani ishod
+  određuje se nezavisnom iscrpnom pretragom particija skupa podtermova, uz proveru kongruentnosti
+  funkcija i vrednosti same formule. Ta pretraga ne koristi ni Akermanovu redukciju ni SAT.
+- **Kontrolni rešavač Z3.** Za 500 deterministički generisanih formula, uključujući ugnježdene i
+  binarne funkcijske simbole, polazna formula prevodi se neposredno u teoriju neinterpretiranih
+  funkcija rešavača Z3 (`DeclareSort`, `Function`) i njegov odgovor se upoređuje sa ishodom ovog
+  postupka. Z3 dakle ne rešava generisanu KNF, već služi isključivo kao nezavisna kontrola, i
+  nikada se ne poziva iz glavnog programa. Bez instaliranog paketa `z3-solver` taj jedan test se
+  preskače:
 
-```sh
-python -m pip install -r requirements-dev.txt
-python -m unittest -v
+  ```sh
+  python -m pip install -r requirements-dev.txt
+  python -m unittest -v
+  ```
+
+Očekivani ishodi za priložene primere zapisani su i u
+[`examples/expected_results.json`](examples/expected_results.json).
+
+## Korišćenje iz Pythona
+
+```python
+from ackermann_sat import parse_formula, reduce_formula, solve_pysat, reconstruct_model
+
+encoding = reduce_formula(parse_formula("a != b & f(a) = f(b)"))
+result = solve_pysat(encoding.cnf)
+if result.status == "SAT":
+    model = reconstruct_model(encoding, result.assignment)
+    print(model.domain)
 ```
 
-Originalne formule se tada direktno prevode u Z3 teoriju neinterpretiranih funkcija i rezultat se poredi sa našom redukcijom i MiniSat-om. Bez instaliranog Z3 taj jedan test biće preskočen. Z3 se nikada ne poziva iz glavnog programa.
+Klase sintaksnog stabla pretpostavljaju dobro formirane formule; proveru sintakse i doslednosti
+arnosti sprovodi `parse_formula`. Statistika redukcije dostupna je kao `encoding.statistics()`.
 
-**Provera ove podele.** Svih šest priloženih primera dalo je identične DIMACS klauze, prikaz koraka i sadržaj JSON-a kao original (izuzimajući merenje vremena). U ovoj proveri sistemska biblioteka Z3 rešila je generisane klauze; SAT modeli su rekonstruisani i provereni nad polaznim formulama. Ishodi za dodatnih 250 formula poklopili su se sa iscrpnom pretragom particija. Prošlo je i svih 13 originalnih testova koji ne zahtevaju dodatne Python pakete. PySAT i Python paket za Z3 nisu bili dostupni za pokretanje celog originalnog skupa od 22 testa u ovom okruženju. Za pokretanje tog skupa lokalno koristi komande iznad.
+## Ograničenja
 
-## Korišćenje iz Pythona i ograničenja
+Implementacija namerno prati dokaz iz rada, bez naknadnih optimizacija. Za `N` oznaka uvodi se
+`N(N-1)/2` slova za jednakosti i `N(N-1)(N-2)/2` klauza tranzitivnosti, pa kubni rast ograničava
+veličinu praktično obradivih primera. Klauze tranzitivnosti generišu se unapred, pre poziva
+rešavaču, i onda kada bi za odluku bilo dovoljno nekoliko jednakosti; postepeno dodavanje tih
+klauza razmatrano je u zaključku rada. Parser i obilasci stabla su rekurzivni, pa vrlo duboko
+ugnježdene formule dostižu ograničenje dubine rekurzije u Pythonu. Opcija `--show-steps` na većim
+formulama daje veoma dugačak ispis.
 
-Za korišćenje iz drugog Python programa, uvezi modul `ackermann_sat`, parsiraj tekst pomoću `parse_formula`, pozovi `reduce_formula`, zatim `solve_pysat` i, za SAT rezultat, `reconstruct_model`. Pomoćne AST klase pretpostavljaju dobro formirane formule; `parse_formula` proverava sintaksu i doslednost arnosti ulaza.
+## Literatura
 
-Implementacija namerno neposredno prati dokaz. Za `N` oznaka uvodi `N(N-1)/2` slova za jednakosti i `N(N-1)(N-2)/2` klauza tranzitivnosti. Taj kubni rast ograničava veličinu praktično obradivih primera. Parser i obilasci su rekurzivni, pa ekstremno duboko ugnježdene formule nailaze na Pythonovo ograničenje rekurzije. `--show-steps` može dati veoma dugačak izlaz.
-
-Izlazni kod glavnog programa je 0 za uspešno završen SAT/UNSAT ili samo generisanje KNF, 2 za grešku, 3 za UNKNOWN i 130 za korisnički prekid. Ishod SAT/UNSAT razlikuje se ispisom `REZULTAT` ili poljem `result.status` u JSON fajlu.
-
-## Dokumentacija zavisnosti
-
-- PySAT instalacija: https://pysathq.github.io/installation/
-- PySAT API i `Minisat22`: https://pysathq.github.io/docs/html/api/solvers.html
-- MiniSat izvorni kod komandnog interfejsa: https://github.com/niklasso/minisat/blob/master/minisat/simp/Main.cc
-
-Teorijska osnova ostaje ista kao u seminarskom: eliminacija funkcija uz funkcijsku konzistentnost, kodiranje jednakosti uz tranzitivnost i ekvizadovoljiva Cajtinova transformacija.
+- Daniel Kroening, Ofer Strichman. *Decision Procedures: An Algorithmic Point of View*, drugo
+  izdanje, Springer, 2016. [doi:10.1007/978-3-662-50497-0](https://doi.org/10.1007/978-3-662-50497-0)
+- Randal E. Bryant, Steven German, Miroslav N. Velev. Processor Verification Using Efficient
+  Reductions of the Logic of Uninterpreted Functions to Propositional Logic. *ACM Transactions on
+  Computational Logic* 2(1), 2001. [doi:10.1145/371282.371364](https://doi.org/10.1145/371282.371364)
+- PySAT, instalacija: <https://pysathq.github.io/installation/>
+- PySAT, rešavači i klasa `Minisat22`: <https://pysathq.github.io/docs/html/api/solvers.html>
+- MiniSat, komandni interfejs: <https://github.com/niklasso/minisat/blob/master/minisat/simp/Main.cc>
